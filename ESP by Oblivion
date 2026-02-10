@@ -1,0 +1,699 @@
+-- ============================================
+-- OBLIVION ESP ULTIMATE vFINAL - TEXT HEIGHT FIX
+-- SEMUA FITUR + TEKS LEBIH TINGGI LAGI >50 STUDS
+-- ============================================
+
+wait(2)
+
+-- SERVICES
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local LocalPlayer = Players.LocalPlayer
+
+-- CONFIGURASI UTAMA
+local Config = {
+    -- ESP SETTINGS
+    Enabled = true,
+    ShowHealth = true,
+    ShowDistance = true,
+    TeamBasedColors = true,
+    
+    -- RANGE SETTINGS
+    MaxRange = math.huge, -- INFINITE DEFAULT
+    
+    -- VISUAL SETTINGS
+    CurrentTransparency = 0.3, -- 70% SOLID
+    Font = Enum.Font.GothamBold,
+    NameSize = 12,
+    InfoSize = 10,
+    
+    -- UI SETTINGS
+    UIVisible = true,
+    MiniUIVisible = true
+}
+
+-- ESP STORAGE
+local ESPList = {}
+local PlayerConnections = {}
+
+-- FUNGSI UTAMA
+local function GetTeamColor(player)
+    if player == LocalPlayer then return Color3.fromRGB(80, 150, 255) end
+    if not Config.TeamBasedColors then return Color3.fromRGB(255, 50, 50) end
+    if player.Team and LocalPlayer.Team then
+        return player.Team == LocalPlayer.Team and Color3.fromRGB(0, 255, 100) or Color3.fromRGB(255, 50, 50)
+    end
+    return Color3.fromRGB(255, 50, 50)
+end
+
+local function CreateESP(player)
+    if player == LocalPlayer or ESPList[player] then return end
+    
+    -- TUNGGU CHARACTER
+    if not player.Character then
+        player.CharacterAdded:Wait()
+        wait(0.5)
+    end
+    
+    local char = player.Character
+    if not char then return end
+    
+    local head = char:WaitForChild("Head", 2)
+    if not head then return end
+    
+    -- HIGHLIGHT
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "ESP_H_" .. player.UserId
+    highlight.Adornee = char
+    highlight.FillColor = GetTeamColor(player)
+    highlight.FillTransparency = Config.CurrentTransparency
+    highlight.OutlineColor = Color3.new(1, 1, 1)
+    highlight.OutlineTransparency = 0.1
+    highlight.Enabled = Config.Enabled
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = char
+    
+    -- BILLBOARD
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "ESP_B_" .. player.UserId
+    billboard.Adornee = head
+    billboard.Size = UDim2.new(0, 180, 0, 60)
+    billboard.StudsOffset = Vector3.new(0, 3, 0) -- POSISI AWAL
+    billboard.AlwaysOnTop = true
+    billboard.MaxDistance = Config.MaxRange
+    billboard.Enabled = Config.Enabled
+    billboard.Parent = head
+    
+    -- NAME LABEL
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Name = "Name"
+    nameLabel.Size = UDim2.new(1, 0, 0.33, 0)
+    nameLabel.Position = UDim2.new(0, 0, 0, 0)
+    nameLabel.Text = player.Name
+    nameLabel.TextColor3 = GetTeamColor(player)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Font = Config.Font
+    nameLabel.TextSize = Config.NameSize
+    nameLabel.TextStrokeTransparency = 0.3
+    nameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+    nameLabel.Parent = billboard
+    
+    -- HEALTH LABEL
+    local healthLabel = Instance.new("TextLabel")
+    healthLabel.Name = "Health"
+    healthLabel.Size = UDim2.new(1, 0, 0.33, 0)
+    healthLabel.Position = UDim2.new(0, 0, 0.33, 0)
+    healthLabel.Text = "❤️ 100/100"
+    healthLabel.TextColor3 = Color3.new(1, 1, 1)
+    healthLabel.BackgroundTransparency = 1
+    healthLabel.Font = Config.Font
+    healthLabel.TextSize = Config.InfoSize
+    healthLabel.TextStrokeTransparency = 0.3
+    healthLabel.Parent = billboard
+    
+    -- DISTANCE LABEL
+    local distanceLabel = Instance.new("TextLabel")
+    distanceLabel.Name = "Distance"
+    distanceLabel.Size = UDim2.new(1, 0, 0.33, 0)
+    distanceLabel.Position = UDim2.new(0, 0, 0.66, 0)
+    distanceLabel.Text = "📏 0 studs"
+    distanceLabel.TextColor3 = Color3.new(1, 1, 1)
+    distanceLabel.BackgroundTransparency = 1
+    distanceLabel.Font = Config.Font
+    distanceLabel.TextSize = Config.InfoSize
+    distanceLabel.TextStrokeTransparency = 0.3
+    distanceLabel.Parent = billboard
+    
+    -- STORE DATA
+    ESPList[player] = {
+        Highlight = highlight,
+        Billboard = billboard,
+        NameLabel = nameLabel,
+        HealthLabel = healthLabel,
+        DistanceLabel = distanceLabel,
+        Character = char
+    }
+    
+    -- SETUP RESPAWN DETECTION
+    if not PlayerConnections[player] then
+        PlayerConnections[player] = player.CharacterAdded:Connect(function(newChar)
+            wait(0.5)
+            -- CLEANUP OLD
+            if ESPList[player] then
+                if ESPList[player].Highlight then ESPList[player].Highlight:Destroy() end
+                if ESPList[player].Billboard then ESPList[player].Billboard:Destroy() end
+                ESPList[player] = nil
+            end
+            -- CREATE NEW
+            wait(0.3)
+            CreateESP(player)
+        end)
+    end
+    
+    return true
+end
+
+local function UpdateESP()
+    for player, esp in pairs(ESPList) do
+        if player and player.Character and esp.Character and esp.Character.Parent then
+            local char = player.Character
+            local humanoid = char:FindFirstChild("Humanoid")
+            local rootPart = char:FindFirstChild("HumanoidRootPart")
+            
+            if Config.Enabled and humanoid and rootPart then
+                -- UPDATE COLOR
+                local color = GetTeamColor(player)
+                esp.Highlight.FillColor = color
+                esp.NameLabel.TextColor3 = color
+                
+                -- UPDATE TRANSPARENCY
+                esp.Highlight.FillTransparency = Config.CurrentTransparency
+                
+                -- RANGE CHECK
+                if Config.MaxRange ~= math.huge and LocalPlayer.Character then
+                    local localRoot = LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+                    if localRoot then
+                        local distance = (rootPart.Position - localRoot.Position).Magnitude
+                        esp.Highlight.Enabled = distance <= Config.MaxRange
+                        esp.Billboard.Enabled = distance <= Config.MaxRange
+                    end
+                end
+                
+                -- UPDATE HEALTH
+                if Config.ShowHealth then
+                    if humanoid.Health > 0 then
+                        local health = math.floor(humanoid.Health)
+                        local maxHealth = math.floor(humanoid.MaxHealth)
+                        esp.HealthLabel.Text = "❤️ " .. health .. "/" .. maxHealth
+                        
+                        local healthPercent = health / maxHealth
+                        if healthPercent > 0.6 then
+                            esp.HealthLabel.TextColor3 = Color3.fromRGB(100, 255, 100)
+                        elseif healthPercent > 0.3 then
+                            esp.HealthLabel.TextColor3 = Color3.fromRGB(255, 255, 100)
+                        else
+                            esp.HealthLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+                        end
+                    else
+                        esp.HealthLabel.Text = "💀 DEAD"
+                        esp.HealthLabel.TextColor3 = Color3.new(0.5, 0.5, 0.5)
+                    end
+                else
+                    esp.HealthLabel.Text = ""
+                end
+                
+                -- UPDATE DISTANCE & POSITIONING
+                if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    local distance = math.floor((rootPart.Position - LocalPlayer.Character.HumanoidRootPart.Position).Magnitude)
+                    
+                    if Config.ShowDistance then
+                        esp.DistanceLabel.Text = "📏 " .. distance .. " studs"
+                        
+                        -- DISTANCE COLOR
+                        if distance > 500 then
+                            esp.DistanceLabel.TextColor3 = Color3.fromRGB(255, 150, 150)
+                        elseif distance > 200 then
+                            esp.DistanceLabel.TextColor3 = Color3.fromRGB(255, 255, 150)
+                        else
+                            esp.DistanceLabel.TextColor3 = Color3.fromRGB(150, 255, 150)
+                        end
+                    else
+                        esp.DistanceLabel.Text = ""
+                    end
+                    
+                    -- ============================================
+                    -- REVISED TEXT POSITIONING SYSTEM
+                    -- TEKS LEBIH TINGGI LAGI UNTUK PLAYER >50 STUDS
+                    -- ============================================
+                    
+                    if distance > 1000 then
+                        -- SANGAT JAUH: TEKS PALING TINGGI
+                        esp.Billboard.StudsOffset = Vector3.new(0, 9, 0)  -- DARI 7 JADI 9
+                        esp.Billboard.Size = UDim2.new(0, 110, 0, 40)
+                        esp.NameLabel.TextSize = 9
+                        esp.HealthLabel.TextSize = 8
+                        esp.DistanceLabel.TextSize = 8
+                        
+                    elseif distance > 600 then
+                        -- JAUH: TEKS TINGGI BANGET
+                        esp.Billboard.StudsOffset = Vector3.new(0, 8, 0)  -- DARI 6.5 JADI 8
+                        esp.Billboard.Size = UDim2.new(0, 130, 0, 45)
+                        esp.NameLabel.TextSize = 10
+                        esp.HealthLabel.TextSize = 9
+                        esp.DistanceLabel.TextSize = 9
+                        
+                    elseif distance > 300 then
+                        -- MEDIUM: TINGGI
+                        esp.Billboard.StudsOffset = Vector3.new(0, 7, 0)  -- DARI 5.5 JADI 7
+                        esp.Billboard.Size = UDim2.new(0, 150, 0, 50)
+                        esp.NameLabel.TextSize = 11
+                        esp.HealthLabel.TextSize = 10
+                        esp.DistanceLabel.TextSize = 10
+                        
+                    elseif distance > 150 then
+                        -- AGAK JAUH: TINGGI SEDANG
+                        esp.Billboard.StudsOffset = Vector3.new(0, 6, 0)  -- DARI 4.5 JADI 6
+                        esp.Billboard.Size = UDim2.new(0, 170, 0, 55)
+                        esp.NameLabel.TextSize = 12
+                        esp.HealthLabel.TextSize = 11
+                        esp.DistanceLabel.TextSize = 11
+                        
+                    elseif distance > 50 then
+                        -- LEBIH DARI 50 STUDS: TETAP TINGGI
+                        esp.Billboard.StudsOffset = Vector3.new(0, 5, 0)  -- DARI 4 JADI 5
+                        esp.Billboard.Size = UDim2.new(0, 180, 0, 60)
+                        esp.NameLabel.TextSize = Config.NameSize
+                        esp.HealthLabel.TextSize = Config.InfoSize
+                        esp.DistanceLabel.TextSize = Config.InfoSize
+                        
+                    else
+                        -- KURANG DARI 50 STUDS: POSISI RENDAH
+                        esp.Billboard.StudsOffset = Vector3.new(0, 3.5, 0)
+                        esp.Billboard.Size = UDim2.new(0, 200, 0, 65)
+                        esp.NameLabel.TextSize = Config.NameSize + 1
+                        esp.HealthLabel.TextSize = Config.InfoSize + 1
+                        esp.DistanceLabel.TextSize = Config.InfoSize + 1
+                    end
+                end
+                
+                -- VISIBILITY
+                esp.Highlight.Enabled = true
+                esp.Billboard.Enabled = true
+                
+            else
+                esp.Highlight.Enabled = false
+                esp.Billboard.Enabled = false
+            end
+        else
+            -- CLEANUP
+            if ESPList[player] then
+                if ESPList[player].Highlight then ESPList[player].Highlight:Destroy() end
+                if ESPList[player].Billboard then ESPList[player].Billboard:Destroy() end
+                ESPList[player] = nil
+            end
+        end
+    end
+end
+
+-- INITIAL ESP CREATION
+for _, player in pairs(Players:GetPlayers()) do
+    if player ~= LocalPlayer then
+        spawn(function()
+            wait(0.3)
+            CreateESP(player)
+        end)
+    end
+end
+
+-- PLAYER JOIN HANDLER
+Players.PlayerAdded:Connect(function(player)
+    wait(1.5) -- Tunggu player fully join
+    if player ~= LocalPlayer then
+        CreateESP(player)
+    end
+end)
+
+-- PLAYER LEAVE HANDLER
+Players.PlayerRemoving:Connect(function(player)
+    if ESPList[player] then
+        if ESPList[player].Highlight then ESPList[player].Highlight:Destroy() end
+        if ESPList[player].Billboard then ESPList[player].Billboard:Destroy() end
+        ESPList[player] = nil
+    end
+    if PlayerConnections[player] then
+        PlayerConnections[player]:Disconnect()
+        PlayerConnections[player] = nil
+    end
+end)
+
+-- ============================================
+-- MINI DRAGGABLE UI TOGGLE
+-- ============================================
+
+local miniUI = Instance.new("ScreenGui")
+miniUI.Name = "OBLIVION_MINI_UI"
+miniUI.ResetOnSpawn = false
+miniUI.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local miniFrame = Instance.new("Frame")
+miniFrame.Name = "MiniToggle"
+miniFrame.Size = UDim2.new(0, 160, 0, 32) -- KECIL BANGET
+miniFrame.Position = UDim2.new(0, 10, 0, 10)
+miniFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 40)
+miniFrame.BackgroundTransparency = 0.15
+miniFrame.BorderSizePixel = 1
+miniFrame.BorderColor3 = Color3.fromRGB(0, 150, 255)
+miniFrame.Active = true
+miniFrame.Draggable = true -- BISA DI DRAG!
+miniFrame.Visible = Config.MiniUIVisible
+miniFrame.Parent = miniUI
+
+local miniTitle = Instance.new("TextLabel")
+miniTitle.Size = UDim2.new(1, -70, 1, 0)
+miniTitle.Position = UDim2.new(0, 5, 0, 0)
+miniTitle.Text = "⚡ ESP"
+miniTitle.TextColor3 = Color3.new(0.8, 0.8, 1)
+miniTitle.BackgroundTransparency = 1
+miniTitle.Font = Config.Font
+miniTitle.TextSize = 11
+miniTitle.TextXAlignment = Enum.TextXAlignment.Left
+miniTitle.Parent = miniFrame
+
+local espCounter = Instance.new("TextLabel")
+espCounter.Size = UDim2.new(0, 40, 1, 0)
+espCounter.Position = UDim2.new(0.5, -20, 0, 0)
+espCounter.Text = "0/0"
+espCounter.TextColor3 = Color3.fromRGB(0, 255, 100)
+espCounter.BackgroundTransparency = 1
+espCounter.Font = Config.Font
+espCounter.TextSize = 11
+espCounter.Parent = miniFrame
+
+-- ============================================
+-- MAIN SETTINGS UI
+-- ============================================
+
+local mainUI = Instance.new("ScreenGui")
+mainUI.Name = "OBLIVION_MAIN_UI"
+mainUI.ResetOnSpawn = false
+mainUI.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 280, 0, 380)
+mainFrame.Position = UDim2.new(0, 30, 0.2, 0)
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
+mainFrame.BackgroundTransparency = 0.1
+mainFrame.BorderSizePixel = 2
+mainFrame.BorderColor3 = Color3.fromRGB(255, 50, 50)
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Visible = Config.UIVisible
+mainFrame.Parent = mainUI
+
+-- TITLE
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, 35)
+titleBar.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
+titleBar.Parent = mainFrame
+
+local titleText = Instance.new("TextLabel")
+titleText.Size = UDim2.new(1, -80, 1, 0)
+titleText.Position = UDim2.new(0, 10, 0, 0)
+titleText.Text = "🔥 OBLIVION ESP ULTIMATE"
+titleText.TextColor3 = Color3.new(1, 0.5, 0.5)
+titleText.BackgroundTransparency = 1
+titleText.Font = Config.Font
+titleText.TextSize = 14
+titleText.TextXAlignment = Enum.TextXAlignment.Left
+titleText.Parent = titleBar
+
+-- HIDE/SHOW BUTTON DI MINI UI
+local miniToggleBtn = Instance.new("TextButton")
+miniToggleBtn.Size = UDim2.new(0, 60, 0, 25)
+miniToggleBtn.Position = UDim2.new(1, -65, 0, 4)
+miniToggleBtn.Text = Config.UIVisible and "HIDE" or "SHOW"
+miniToggleBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 85)
+miniToggleBtn.TextColor3 = Color3.new(1, 1, 1)
+miniToggleBtn.Font = Config.Font
+miniToggleBtn.TextSize = 11
+miniToggleBtn.Parent = miniFrame
+
+miniToggleBtn.MouseButton1Click:Connect(function()
+    Config.UIVisible = not Config.UIVisible
+    mainFrame.Visible = Config.UIVisible
+    miniToggleBtn.Text = Config.UIVisible and "HIDE" or "SHOW"
+end)
+
+-- HIDE/SHOW BUTTON DI MAIN UI
+local mainToggleBtn = Instance.new("TextButton")
+mainToggleBtn.Size = UDim2.new(0, 60, 0, 25)
+mainToggleBtn.Position = UDim2.new(1, -65, 0, 5)
+mainToggleBtn.Text = "X"
+mainToggleBtn.BackgroundColor3 = Color3.fromRGB(255, 50, 50)
+mainToggleBtn.TextColor3 = Color3.new(1, 1, 1)
+mainToggleBtn.Font = Config.Font
+mainToggleBtn.TextSize = 12
+mainToggleBtn.Parent = titleBar
+
+mainToggleBtn.MouseButton1Click:Connect(function()
+    Config.UIVisible = false
+    mainFrame.Visible = false
+    miniToggleBtn.Text = "SHOW"
+end)
+
+-- CONTENT
+local content = Instance.new("Frame")
+content.Size = UDim2.new(1, -10, 1, -45)
+content.Position = UDim2.new(0, 5, 0, 40)
+content.BackgroundTransparency = 1
+content.Parent = mainFrame
+
+-- MAIN ESP TOGGLE
+local espToggle = Instance.new("TextButton")
+espToggle.Size = UDim2.new(1, 0, 0, 40)
+espToggle.Position = UDim2.new(0, 0, 0, 0)
+espToggle.Text = Config.Enabled and "🟢 ESP: ON" or "🔴 ESP: OFF"
+espToggle.BackgroundColor3 = Config.Enabled and Color3.fromRGB(0, 100, 0) or Color3.fromRGB(100, 0, 0)
+espToggle.TextColor3 = Color3.new(1, 1, 1)
+espToggle.Font = Config.Font
+espToggle.TextSize = 14
+espToggle.Parent = content
+
+espToggle.MouseButton1Click:Connect(function()
+    Config.Enabled = not Config.Enabled
+    espToggle.Text = Config.Enabled and "🟢 ESP: ON" or "🔴 ESP: OFF"
+    espToggle.BackgroundColor3 = Config.Enabled and Color3.fromRGB(0, 100, 0) or Color3.fromRGB(100, 0, 0)
+end)
+
+-- TRANSPARENCY CONTROL (20-90%)
+local transFrame = Instance.new("Frame")
+transFrame.Size = UDim2.new(1, 0, 0, 70)
+transFrame.Position = UDim2.new(0, 0, 0.12, 0)
+transFrame.BackgroundTransparency = 1
+transFrame.Parent = content
+
+local transTitle = Instance.new("TextLabel")
+transTitle.Size = UDim2.new(1, 0, 0, 20)
+transTitle.Text = "🔍 TRANSPARENCY (20-90%)"
+transTitle.TextColor3 = Color3.new(1, 1, 1)
+transTitle.BackgroundTransparency = 1
+transTitle.Font = Config.Font
+transTitle.TextSize = 13
+transTitle.Parent = transFrame
+
+local transValue = Instance.new("TextLabel")
+transValue.Size = UDim2.new(1, 0, 0, 20)
+transValue.Position = UDim2.new(0, 0, 0.3, 0)
+transValue.Text = string.format("%d%% SOLID", math.floor((1 - Config.CurrentTransparency) * 100))
+transValue.TextColor3 = Color3.fromRGB(200, 200, 255)
+transValue.BackgroundTransparency = 1
+transValue.Font = Config.Font
+transValue.TextSize = 12
+transValue.Parent = transFrame
+
+-- 8 LEVEL TRANSPARENCY
+local transOptions = {0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8}
+local transNames = {"90%", "80%", "70%", "60%", "50%", "40%", "30%", "20%"}
+
+for i, trans in ipairs(transOptions) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.11, 0, 0, 25)
+    btn.Position = UDim2.new(0.11 * (i-1), 0, 0.6, 0)
+    btn.Text = transNames[i]
+    btn.BackgroundColor3 = Config.CurrentTransparency == trans and 
+                           Color3.fromRGB(0, 150, 255) or Color3.fromRGB(50, 50, 80)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Config.Font
+    btn.TextSize = 10
+    btn.Parent = transFrame
+    
+    btn.MouseButton1Click:Connect(function()
+        Config.CurrentTransparency = trans
+        transValue.Text = string.format("%s SOLID", transNames[i])
+        
+        -- UPDATE SEMUA HIGHLIGHT
+        for _, esp in pairs(ESPList) do
+            if esp.Highlight then
+                esp.Highlight.FillTransparency = Config.CurrentTransparency
+            end
+        end
+        
+        -- UPDATE BUTTON COLORS
+        for _, child in pairs(transFrame:GetChildren()) do
+            if child:IsA("TextButton") then
+                child.BackgroundColor3 = child.Text == transNames[i] and 
+                                       Color3.fromRGB(0, 150, 255) or Color3.fromRGB(50, 50, 80)
+            end
+        end
+    end)
+end
+
+-- RANGE CONTROL
+local rangeFrame = Instance.new("Frame")
+rangeFrame.Size = UDim2.new(1, 0, 0, 70)
+rangeFrame.Position = UDim2.new(0, 0, 0.32, 0)
+rangeFrame.BackgroundTransparency = 1
+rangeFrame.Parent = content
+
+local rangeTitle = Instance.new("TextLabel")
+rangeTitle.Size = UDim2.new(1, 0, 0, 20)
+rangeTitle.Text = "🎯 ESP RANGE"
+rangeTitle.TextColor3 = Color3.new(1, 1, 1)
+rangeTitle.BackgroundTransparency = 1
+rangeTitle.Font = Config.Font
+rangeTitle.TextSize = 13
+rangeTitle.Parent = rangeFrame
+
+local rangeValue = Instance.new("TextLabel")
+rangeValue.Size = UDim2.new(1, 0, 0, 20)
+rangeValue.Position = UDim2.new(0, 0, 0.3, 0)
+rangeValue.Text = Config.MaxRange == math.huge and "INFINITE" or string.format("%d studs", Config.MaxRange)
+rangeValue.TextColor3 = Color3.fromRGB(200, 200, 255)
+rangeValue.BackgroundTransparency = 1
+rangeValue.Font = Config.Font
+rangeValue.TextSize = 12
+rangeValue.Parent = rangeFrame
+
+local rangeOptions = {math.huge, 5000, 2000, 1000, 500}
+local rangeNames = {"INF", "5K", "2K", "1K", "500"}
+
+for i, range in ipairs(rangeOptions) do
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0.18, 0, 0, 25)
+    btn.Position = UDim2.new(0.18 * (i-1), 0, 0.6, 0)
+    btn.Text = rangeNames[i]
+    btn.BackgroundColor3 = Config.MaxRange == range and Color3.fromRGB(0, 150, 255) or Color3.fromRGB(50, 50, 80)
+    btn.TextColor3 = Color3.new(1, 1, 1)
+    btn.Font = Config.Font
+    btn.TextSize = 11
+    btn.Parent = rangeFrame
+    
+    btn.MouseButton1Click:Connect(function()
+        Config.MaxRange = range
+        rangeValue.Text = range == math.huge and "INFINITE" or string.format("%d studs", range)
+        
+        for _, child in pairs(rangeFrame:GetChildren()) do
+            if child:IsA("TextButton") then
+                child.BackgroundColor3 = child.Text == rangeNames[i] and 
+                                       Color3.fromRGB(0, 150, 255) or Color3.fromRGB(50, 50, 80)
+            end
+        end
+    end)
+end
+
+-- TOGGLE SETTINGS
+local function CreateToggle(name, configKey, yPos)
+    local toggle = Instance.new("TextButton")
+    toggle.Size = UDim2.new(1, 0, 0, 35)
+    toggle.Position = UDim2.new(0, 0, yPos, 0)
+    toggle.Text = Config[configKey] and "✅ " .. name .. ": ON" or "❌ " .. name .. ": OFF"
+    toggle.BackgroundColor3 = Config[configKey] and Color3.fromRGB(0, 80, 0) or Color3.fromRGB(80, 0, 0)
+    toggle.TextColor3 = Color3.new(1, 1, 1)
+    toggle.Font = Config.Font
+    toggle.TextSize = 12
+    toggle.Parent = content
+    
+    toggle.MouseButton1Click:Connect(function()
+        Config[configKey] = not Config[configKey]
+        toggle.Text = Config[configKey] and "✅ " .. name .. ": ON" or "❌ " .. name .. ": OFF"
+        toggle.BackgroundColor3 = Config[configKey] and Color3.fromRGB(0, 80, 0) or Color3.fromRGB(80, 0, 0)
+    end)
+    
+    return toggle
+end
+
+CreateToggle("SHOW HEALTH", "ShowHealth", 0.52)
+CreateToggle("SHOW DISTANCE", "ShowDistance", 0.62)
+CreateToggle("TEAM COLORS", "TeamBasedColors", 0.72)
+
+-- STATUS
+local statusText = Instance.new("TextLabel")
+statusText.Size = UDim2.new(1, 0, 0, 40)
+statusText.Position = UDim2.new(0, 0, 0.85, 0)
+statusText.Text = "✅ SYSTEM LOADING..."
+statusText.TextColor3 = Color3.fromRGB(0, 255, 100)
+statusText.BackgroundTransparency = 1
+statusText.Font = Config.Font
+statusText.TextSize = 12
+statusText.Parent = content
+
+-- ============================================
+-- UPDATE LOOP
+-- ============================================
+
+spawn(function()
+    while wait(0.2) do
+        pcall(UpdateESP)
+        
+        -- UPDATE COUNTERS
+        local totalPlayers = #Players:GetPlayers() - 1
+        local activeESP = 0
+        for _ in pairs(ESPList) do
+            activeESP = activeESP + 1
+        end
+        
+        espCounter.Text = string.format("%d/%d", activeESP, totalPlayers)
+        
+        -- COLOR CODE COUNTER
+        if activeESP == totalPlayers then
+            espCounter.TextColor3 = Color3.fromRGB(0, 255, 100)
+        elseif activeESP >= totalPlayers * 0.5 then
+            espCounter.TextColor3 = Color3.fromRGB(255, 255, 100)
+        else
+            espCounter.TextColor3 = Color3.fromRGB(255, 100, 100)
+        end
+        
+        -- UPDATE STATUS
+        statusText.Text = string.format("✅ ESP ACTIVE: %d/%d\n🎯 Range: %s", 
+            activeESP, totalPlayers,
+            Config.MaxRange == math.huge and "INFINITE" or tostring(Config.MaxRange))
+        
+        -- AUTO-FIX MISSING ESP
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer and not ESPList[player] then
+                wait(0.1)
+                CreateESP(player)
+            end
+        end
+    end
+end)
+
+-- ============================================
+-- HOTKEY SUPPORT
+-- ============================================
+
+local UIS = game:GetService("UserInputService")
+UIS.InputBegan:Connect(function(input)
+    if input.KeyCode == Enum.KeyCode.F6 then
+        Config.UIVisible = not Config.UIVisible
+        mainFrame.Visible = Config.UIVisible
+        miniToggleBtn.Text = Config.UIVisible and "HIDE" or "SHOW"
+    elseif input.KeyCode == Enum.KeyCode.F7 then
+        Config.Enabled = not Config.Enabled
+        espToggle.Text = Config.Enabled and "🟢 ESP: ON" or "🔴 ESP: OFF"
+        espToggle.BackgroundColor3 = Config.Enabled and Color3.fromRGB(0, 100, 0) or Color3.fromRGB(100, 0, 0)
+    end
+end)
+
+-- ============================================
+-- FINAL INIT
+-- ============================================
+
+wait(3)
+
+statusText.Text = "✅ SYSTEM READY\n🎮 F6: UI | F7: ESP"
+espCounter.Text = string.format("%d/%d", #ESPList, #Players:GetPlayers() - 1)
+
+print("\n╔══════════════════════════════════════╗")
+print("║   OBLIVION ESP ULTIMATE vFINAL       ║")
+print("║     TEXT POSITIONING ENHANCED        ║")
+print("╠══════════════════════════════════════╣")
+print("║ ✅ ESP System: ACTIVE                ║")
+print("║ ✅ Player Join/Respawn: FIXED        ║")
+print("║ ✅ Mini Draggable UI: ACTIVE         ║")
+print("║ ✅ Transparency: 20-90%              ║")
+print("║ ✅ TEXT HEIGHT: OPTIMIZED            ║")
+print("║ ✅ >50 studs: Higher text position   ║")
+print("║ ✅ Hotkeys: F6 (UI), F7 (ESP)        ║")
+print("╚══════════════════════════════════════╝")
